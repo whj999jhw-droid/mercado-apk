@@ -34,7 +34,7 @@ public class MainActivity extends Activity implements SEService.OnConnectedListe
 
     // SHA-1 of THIS APK's signing certificate (CI keystore). Add this value to the
     // card's ARA-M whitelist via STK menu: SIM toolkit -> Settings -> ARA-M SHA-1.
-    private static final String APK_SIGNATURE_SHA1 = "DD432673D2A321E61AD71EFCEA01DADD5ECF84CB";
+    private static final String APK_SIGNATURE_SHA1 = "7C30E7F3DFBE0B35A44D33AFB02CF53C9DC04F12";
 
     // Preloaded ARA-M of the blank card (EasyEUICC official signing cert), for reference.
     private static final String CARD_PRELOADED_SHA1 = "2A2FA878BC7C3354C2CF82935A5945A3EDAE4AFA";

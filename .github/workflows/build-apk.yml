@@ -55,6 +55,17 @@ jobs:
               echo "::error::app/keystore/compat-release.jks exists but the store password or alias does not match EUICC_STORE_PASSWORD / EUICC_KEY_ALIAS. Fix the secrets or replace the keystore."
               exit 1
             fi
+          elif [ -f "app/keystore/compat-release.p12" ]; then
+            # Use the committed fixed keystore so the signing SHA-1 stays stable
+            # across runs; a random fallback keystore would invalidate ARA-M rules.
+            echo "Generating JKS from the committed fixed PKCS12 keystore..."
+            keytool -importkeystore -noprompt \
+              -srckeystore app/keystore/compat-release.p12 -srcstoretype PKCS12 \
+              -srcstorepass android -srcalias euicc \
+              -destkeystore app/keystore/compat-release.jks -deststoretype JKS \
+              -deststorepass "$EUICC_STORE_PASSWORD" \
+              -destkeypass "$EUICC_STORE_PASSWORD" \
+              -destalias "$EUICC_KEY_ALIAS"
           else
             echo "No keystore found; generating a fallback debug keystore for CI build..."
             keytool -genkeypair -v \
