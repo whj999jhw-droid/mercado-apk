@@ -32,9 +32,12 @@ public class MainActivity extends Activity implements SEService.OnConnectedListe
     private static final String EUICC_AID = "A0000005591010FFFFFFFF8900000100";
     private static final String GET_EID_APDU = "80CA004800";
 
-    // ARA-M whitelist hash baked into the blank eSIM card (EasyEUICC signing cert).
-    // The APK must be signed with the matching certificate to pass ARA-M access control.
-    private static final String ARA_M_SHA1 = "2A2FA878BC7C3354C2CF82935A5945A3EDAE4AFA";
+    // SHA-1 of THIS APK's signing certificate (CI keystore). Add this value to the
+    // card's ARA-M whitelist via STK menu: SIM toolkit -> Settings -> ARA-M SHA-1.
+    private static final String APK_SIGNATURE_SHA1 = "DD432673D2A321E61AD71EFCEA01DADD5ECF84CB";
+
+    // Preloaded ARA-M of the blank card (EasyEUICC official signing cert), for reference.
+    private static final String CARD_PRELOADED_SHA1 = "2A2FA878BC7C3354C2CF82935A5945A3EDAE4AFA";
 
     private SEService seService;
     private TextView statusView;
@@ -62,8 +65,13 @@ public class MainActivity extends Activity implements SEService.OnConnectedListe
         root.addView(buildInfo);
 
         TextView araInfo = new TextView(this);
-        araInfo.setText("目标 ARA-M SHA-1:\n" + ARA_M_SHA1);
+        araInfo.setText("本 APK 签名 SHA-1（需写入卡片 ARA-M）：\n"
+                + APK_SIGNATURE_SHA1
+                + "\n\n卡片预置的 EasyEUICC ARA-M（参考）：\n"
+                + CARD_PRELOADED_SHA1
+                + "\n\n写卡：STK 菜单 → Settings → ARA-M SHA-1 → 选空位 → 输入上面第一行");
         araInfo.setTextSize(12);
+        araInfo.setTextIsSelectable(true);
         araInfo.setPadding(0, dp(6), 0, 0);
         root.addView(araInfo);
 
@@ -120,7 +128,8 @@ public class MainActivity extends Activity implements SEService.OnConnectedListe
                 result = doReadEid();
             } catch (SecurityException e) {
                 result = "SecurityException: " + e.getMessage()
-                        + "\n签名可能未在卡片 ARA-M 白名单中，请换用对应签名密钥库重新构建。";
+                        + "\n本 APK 签名未在卡片 ARA-M 白名单中。"
+                        + "\n请在 STK 菜单 → Settings → ARA-M SHA-1 添加 " + APK_SIGNATURE_SHA1 + " 后重试。";
             } catch (Exception e) {
                 result = e.getClass().getSimpleName() + ": " + e.getMessage();
             }
