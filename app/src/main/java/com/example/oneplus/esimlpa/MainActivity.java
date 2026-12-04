@@ -32,6 +32,10 @@ public class MainActivity extends Activity implements SEService.OnConnectedListe
     private static final String EUICC_AID = "A0000005591010FFFFFFFF8900000100";
     private static final String GET_EID_APDU = "80CA004800";
 
+    // ARA-M whitelist hash baked into the blank eSIM card (EasyEUICC signing cert).
+    // The APK must be signed with the matching certificate to pass ARA-M access control.
+    private static final String ARA_M_SHA1 = "2A2FA878BC7C3354C2CF82935A5945A3EDAE4AFA";
+
     private SEService seService;
     private TextView statusView;
     private Button readButton;
@@ -56,6 +60,12 @@ public class MainActivity extends Activity implements SEService.OnConnectedListe
         buildInfo.setText(nativeBuildInfo());
         buildInfo.setTextSize(13);
         root.addView(buildInfo);
+
+        TextView araInfo = new TextView(this);
+        araInfo.setText("目标 ARA-M SHA-1:\n" + ARA_M_SHA1);
+        araInfo.setTextSize(12);
+        araInfo.setPadding(0, dp(6), 0, 0);
+        root.addView(araInfo);
 
         readButton = new Button(this);
         readButton.setText("读取 EID");

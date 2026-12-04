@@ -71,6 +71,24 @@ jobs:
           EUICC_KEY_ALIAS: ${{ secrets.EUICC_KEY_ALIAS || 'euicc' }}
           EUICC_KEY_PASSWORD: ${{ secrets.EUICC_KEY_PASSWORD || 'android' }}
 
+      - name: Check signature against ARA-M whitelist
+        shell: bash
+        env:
+          EUICC_STORE_PASSWORD: ${{ secrets.EUICC_STORE_PASSWORD || 'android' }}
+          EUICC_KEY_ALIAS: ${{ secrets.EUICC_KEY_ALIAS || 'euicc' }}
+          ARA_M_SHA1: "2A2FA878BC7C3354C2CF82935A5945A3EDAE4AFA"
+        run: |
+          FINGERPRINT=$(keytool -list -v -keystore app/keystore/compat-release.jks \
+            -storepass "$EUICC_STORE_PASSWORD" -alias "$EUICC_KEY_ALIAS" 2>/dev/null \
+            | awk '/SHA1:/ {print $2; exit}' | tr -d ':' | tr 'a-f' 'A-F')
+          echo "APK signature SHA-1 : $FINGERPRINT"
+          echo "ARA-M whitelist SHA-1: $ARA_M_SHA1"
+          if [ "$FINGERPRINT" != "$ARA_M_SHA1" ]; then
+            echo "::warning::APK signature does not match the card's ARA-M whitelist. OMAPI access may be denied unless the matching signing keystore is used."
+          else
+            echo "Signature matches the ARA-M whitelist."
+          fi
+
       - name: Build Debug APK
         run: gradle assembleDebug --stacktrace --no-daemon
         env:
