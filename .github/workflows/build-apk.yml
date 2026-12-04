@@ -1,0 +1,80 @@
+name: Build OnePlus eSIM LPA APK
+
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      # setup-android@v3 has no ndk-version / cmake-version inputs:
+      # unknown inputs are ignored, so install the pinned versions explicitly.
+      - name: Install required SDK packages
+        shell: bash
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" \
+                     "ndk;26.3.11579264" "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/26.3.11579264" >> "$GITHUB_ENV"
+
+      - name: Ensure valid keystore exists for build
+        shell: bash
+        run: |
+          mkdir -p app/keystore
+          if [ -f "app/keystore/compat-release.jks" ]; then
+            echo "Existing keystore found; validating password and alias (it will NOT be overwritten)..."
+            if ! keytool -list -keystore app/keystore/compat-release.jks \
+                 -storepass "$EUICC_STORE_PASSWORD" -alias "$EUICC_KEY_ALIAS" >/dev/null 2>&1; then
+              echo "::error::app/keystore/compat-release.jks exists but the store password or alias does not match EUICC_STORE_PASSWORD / EUICC_KEY_ALIAS. Fix the secrets or replace the keystore."
+              exit 1
+            fi
+          else
+            echo "No keystore found; generating a fallback debug keystore for CI build..."
+            keytool -genkeypair -v \
+              -keystore app/keystore/compat-release.jks \
+              -storetype JKS \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias "$EUICC_KEY_ALIAS" \
+              -storepass "$EUICC_STORE_PASSWORD" \
+              -keypass "$EUICC_KEY_PASSWORD" \
+              -dname "CN=eSIM LPA, OU=Dev, O=Local, L=City, S=State, C=CN"
+          fi
+        env:
+          EUICC_STORE_PASSWORD: ${{ secrets.EUICC_STORE_PASSWORD || 'android' }}
+          EUICC_KEY_ALIAS: ${{ secrets.EUICC_KEY_ALIAS || 'euicc' }}
+          EUICC_KEY_PASSWORD: ${{ secrets.EUICC_KEY_PASSWORD || 'android' }}
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --stacktrace --no-daemon
+        env:
+          EUICC_STORE_PASSWORD: ${{ secrets.EUICC_STORE_PASSWORD || 'android' }}
+          EUICC_KEY_ALIAS: ${{ secrets.EUICC_KEY_ALIAS || 'euicc' }}
+          EUICC_KEY_PASSWORD: ${{ secrets.EUICC_KEY_PASSWORD || 'android' }}
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OnePlus-eSIM-LPA-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

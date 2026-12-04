@@ -1,0 +1,75 @@
+plugins {
+    id 'com.android.application'
+}
+
+def ciKeystore = file('keystore/compat-release.jks')
+def ciStorePassword = System.getenv('EUICC_STORE_PASSWORD') ?: 'android'
+def ciKeyAlias = System.getenv('EUICC_KEY_ALIAS') ?: 'euicc'
+def ciKeyPassword = System.getenv('EUICC_KEY_PASSWORD') ?: 'android'
+
+android {
+    namespace 'com.example.oneplus.esimlpa'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.example.oneplus.esimlpa'
+        minSdk 28
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+
+        externalNativeBuild {
+            cmake {
+                cppFlags += '-std=c++17'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file('src/main/cpp/CMakeLists.txt')
+            version '3.22.1'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        debug {
+            // CI generates this file when the repository has no real keystore.
+            // Without it, Android's default debug keystore is used instead.
+            if (ciKeystore.exists()) {
+                storeFile ciKeystore
+                storePassword ciStorePassword
+                keyAlias ciKeyAlias
+                keyPassword ciKeyPassword
+            }
+        }
+        release {
+            if (ciKeystore.exists()) {
+                storeFile ciKeystore
+                storePassword ciStorePassword
+                keyAlias ciKeyAlias
+                keyPassword ciKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig(ciKeystore.exists() ? signingConfigs.release : signingConfigs.debug)
+        }
+    }
+}
